@@ -23,94 +23,103 @@
     </div>
 </div>
 
-<!-- Report Content -->
+<!-- Content -->
 <div class="dashboard">
 
     <!-- Loading State -->
-    <div id="report-loading">
-        <div class="loading-card">
-            <div class="spinner"></div>
-            <h3>Generating your weekly report...</h3>
-            <p>Our AI is analyzing your learning patterns</p>
-        </div>
+    <div id="report-loading" class="quiz-card" style="text-align:center;">
+        <div class="spinner"></div>
+        <h3>Generating your weekly report...</h3>
+        <p>Analyzing your performance data...</p>
     </div>
 
-    <!-- No Data State -->
-    <div id="no-data" class="hidden">
-        <div class="quiz-card" style="text-align: center; padding: 60px;">
-            <h2>📊 No Data Yet</h2>
-            <p class="subtitle">Take some quizzes this week to generate your personalized report!</p>
-            <button onclick="window.location.href='quiz.html'" style="margin-top: 20px;">Start a Quiz</button>
-        </div>
-    </div>
+    <!-- Report Content (Hidden Initially) -->
+    <div id="report-content" style="display:none;">
 
-    <!-- Report Content -->
-    <div id="report-content" class="hidden">
-        
-        <!-- Header -->
+        <!-- Report Header -->
         <div class="report-header-card">
             <div class="report-header-left">
                 <h2>📊 Weekly Learning Report</h2>
-                <p id="report-date">Week of January 8 - 14, 2024</p>
+                <p id="report-period">Week of Jan 8 - Jan 14, 2024</p>
             </div>
-            <div class="report-header-right">
-                <div class="report-score">
-                    <span id="report-accuracy">0%</span>
-                    <p>Overall Accuracy</p>
+            <div class="report-score">
+                <span id="report-accuracy">0%</span>
+                <p>Overall Accuracy</p>
+            </div>
+        </div>
+
+        <!-- Summary Section -->
+        <div class="quiz-card">
+            <h3>📝 Summary</h3>
+            <p id="report-summary" class="summary-text">Loading summary...</p>
+            <div class="summary-stat">
+                <strong id="quizzes-completed">0</strong> quizzes completed this week
+            </div>
+        </div>
+
+        <!-- Strong & Weak Topics -->
+        <div class="report-grid">
+            <div class="improve-card">
+                <h3>💪 Strong Topics</h3>
+                <div id="strong-topics-list" class="topics-list">
+                    <p>Loading...</p>
+                </div>
+            </div>
+
+            <div class="improve-card">
+                <h3>📈 Needs Improvement</h3>
+                <div id="weak-topics-list" class="topics-list">
+                    <p>Loading...</p>
                 </div>
             </div>
         </div>
 
-        <!-- Summary -->
+        <!-- Focus Areas -->
         <div class="quiz-card">
-            <h3>📝 Summary</h3>
-            <p id="report-summary" class="summary-text">Loading...</p>
-            <div class="summary-stat">
-                <strong id="quizzes-count">0</strong> quizzes completed this week
+            <h3>🎯 Focus Areas for Next Week</h3>
+            <div id="focus-topics-list">
+                <p>Loading focus areas...</p>
             </div>
         </div>
 
-        <!-- Strengths & Weaknesses -->
-        <div class="report-grid">
-            <div class="improve-card">
-                <h3>💪 Strengths</h3>
-                <div id="strong-topics"></div>
-            </div>
-            <div class="improve-card">
-                <h3>📈 Areas to Improve</h3>
-                <div id="weak-topics"></div>
-            </div>
-        </div>
-
-        <!-- Patterns -->
-        <div class="quiz-card">
-            <h3>🔍 Patterns Observed</h3>
-            <div id="patterns"></div>
-        </div>
-
-        <!-- Focus -->
-        <div class="quiz-card">
-            <h3>🎯 Focus for Next Week</h3>
-            <div id="focus-topics"></div>
-        </div>
-
-        <!-- Recommendations -->
+        <!-- Study Recommendations -->
         <div class="quiz-card">
             <h3>💡 Study Recommendations</h3>
-            <ul id="recommendations"></ul>
+            <ul id="recommendations-list">
+                <li>Loading recommendations...</li>
+            </ul>
         </div>
 
         <!-- Full Report -->
         <div class="quiz-card">
-            <h3>📄 Full Report</h3>
-            <div id="full-report" class="full-report-box"></div>
+            <h3>📄 Detailed Report</h3>
+            <div class="full-report-box">
+                <pre id="full-report-text">Loading full report...</pre>
+            </div>
         </div>
 
         <!-- Actions -->
         <div class="report-actions">
-            <button onclick="window.location.href='quiz.html'" class="primary-btn">Start Practicing</button>
-            <button onclick="window.location.href='dashboard.html'">Back to Dashboard</button>
+            <button onclick="loadWeeklyReport()" class="nav-btn">
+                🔄 Refresh Report
+            </button>
+            <button onclick="window.location.href='quiz.html'" class="nav-btn primary">
+                📝 Take a Quiz
+            </button>
+            <button onclick="window.location.href='dashboard.html'" class="nav-btn">
+                🏠 Dashboard
+            </button>
         </div>
+    </div>
+
+    <!-- No Data State (Hidden Initially) -->
+    <div id="report-empty" class="quiz-card" style="display:none; text-align:center; padding:60px;">
+        <div style="font-size:60px; margin-bottom:20px;">📊</div>
+        <h3>No Report Available Yet</h3>
+        <p class="subtitle">Complete some quizzes first to generate your weekly learning report!</p>
+        <button onclick="window.location.href='quiz.html'" class="nav-btn primary" style="margin-top:20px; width:auto; display:inline-block;">
+            Start Your First Quiz 🚀
+        </button>
     </div>
 
 </div>
@@ -121,92 +130,100 @@
     checkAuth();
 
     // Set profile name
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
-    document.getElementById('profileName').textContent = user.name || 'User';
+    const user = getCurrentUser();
+    if (user && document.getElementById('profileName')) {
+        document.getElementById('profileName').textContent = user.name || 'User';
+    }
 
-    // Load report
-    async function loadReport() {
+    // Load Weekly Report
+    async function loadWeeklyReport() {
+        // Show loading
+        document.getElementById('report-loading').style.display = 'block';
+        document.getElementById('report-content').style.display = 'none';
+        document.getElementById('report-empty').style.display = 'none';
+
         try {
             const report = await api.getWeeklyReport();
-            displayReport(report);
+            
+            // Hide loading, show content
+            document.getElementById('report-loading').style.display = 'none';
+            document.getElementById('report-content').style.display = 'block';
+
+            // Populate report data
+            document.getElementById('report-period').textContent = 
+                `Week of ${formatDate(report.week_start)} - ${formatDate(report.week_end)}`;
+            
+            document.getElementById('report-accuracy').textContent = 
+                Math.round(report.overall_accuracy) + '%';
+            
+            document.getElementById('report-summary').textContent = 
+                report.summary || 'Great progress this week!';
+            
+            document.getElementById('quizzes-completed').textContent = 
+                report.quizzes_completed || 0;
+
+            // Strong topics
+            const strongEl = document.getElementById('strong-topics-list');
+            if (report.strong_topics && report.strong_topics.length > 0) {
+                strongEl.innerHTML = report.strong_topics.map(topic => 
+                    `<div class="topic-tag strong">✅ ${topic}</div>`
+                ).join('');
+            } else {
+                strongEl.innerHTML = '<p>Keep practicing to build your strengths!</p>';
+            }
+
+            // Weak topics
+            const weakEl = document.getElementById('weak-topics-list');
+            if (report.weak_topics && report.weak_topics.length > 0) {
+                weakEl.innerHTML = report.weak_topics.map(topic => 
+                    `<div class="topic-tag weak">⚠️ ${topic}</div>`
+                ).join('');
+            } else {
+                weakEl.innerHTML = '<p>Great job! No weak areas detected.</p>';
+            }
+
+            // Focus topics
+            const focusEl = document.getElementById('focus-topics-list');
+            if (report.focus_topics && report.focus_topics.length > 0) {
+                focusEl.innerHTML = report.focus_topics.map((topic, index) => `
+                    <div class="focus-item">
+                        <span class="focus-num">${index + 1}</span>
+                        <span>${topic}</span>
+                    </div>
+                `).join('');
+            } else {
+                focusEl.innerHTML = '<p>Keep up the great work!</p>';
+            }
+
+            // Recommendations
+            const recEl = document.getElementById('recommendations-list');
+            if (report.study_recommendations && report.study_recommendations.length > 0) {
+                recEl.innerHTML = report.study_recommendations.map(rec => 
+                    `<li>${rec}</li>`
+                ).join('');
+            } else {
+                recEl.innerHTML = `
+                    <li>Practice weak topics daily</li>
+                    <li>Review explanations for wrong answers</li>
+                    <li>Take quizzes consistently</li>
+                `;
+            }
+
+            // Full report
+            document.getElementById('full-report-text').textContent = 
+                report.full_report || 'Detailed analysis will appear here after more quizzes.';
+
         } catch (error) {
             console.error('Failed to load report:', error);
-            document.getElementById('report-loading').classList.add('hidden');
-            document.getElementById('no-data').classList.remove('hidden');
+            
+            // Hide loading, show empty state
+            document.getElementById('report-loading').style.display = 'none';
+            document.getElementById('report-empty').style.display = 'block';
         }
     }
 
-    function displayReport(report) {
-        document.getElementById('report-loading').classList.add('hidden');
-        document.getElementById('report-content').classList.remove('hidden');
-
-        // Header
-        document.getElementById('report-date').textContent = 
-            `Week of ${report.week_start} to ${report.week_end}`;
-        document.getElementById('report-accuracy').textContent = report.overall_accuracy + '%';
-
-        // Summary
-        document.getElementById('report-summary').textContent = report.summary;
-        document.getElementById('quizzes-count').textContent = report.quizzes_completed;
-
-        // Strong topics
-        const strongEl = document.getElementById('strong-topics');
-        if (report.strong_topics && report.strong_topics.length > 0) {
-            strongEl.innerHTML = report.strong_topics.map(t => 
-                `<div class="topic-tag strong">✅ ${t}</div>`
-            ).join('');
-        } else {
-            strongEl.innerHTML = '<p>Keep practicing to build strengths!</p>';
-        }
-
-        // Weak topics
-        const weakEl = document.getElementById('weak-topics');
-        if (report.weak_topics && report.weak_topics.length > 0) {
-            weakEl.innerHTML = report.weak_topics.map(t => 
-                `<div class="topic-tag weak">⚠️ ${t}</div>`
-            ).join('');
-        } else {
-            weakEl.innerHTML = '<p>Great job! No weak areas detected.</p>';
-        }
-
-        // Patterns
-        const patternsEl = document.getElementById('patterns');
-        if (report.patterns && report.patterns.length > 0) {
-            patternsEl.innerHTML = report.patterns.map(p => `
-                <div class="pattern-item">
-                    <strong>${p.type}:</strong> ${p.description}<br>
-                    <small>💡 ${p.recommendation}</small>
-                </div>
-            `).join('');
-        } else {
-            patternsEl.innerHTML = '<p>Take more quizzes to detect patterns.</p>';
-        }
-
-        // Focus topics
-        const focusEl = document.getElementById('focus-topics');
-        if (report.focus_topics && report.focus_topics.length > 0) {
-            focusEl.innerHTML = report.focus_topics.map((t, i) => 
-                `<div class="focus-item"><span class="focus-num">${i+1}</span> ${t}</div>`
-            ).join('');
-        } else {
-            focusEl.innerHTML = '<p>Keep up the great work!</p>';
-        }
-
-        // Recommendations
-        const recsEl = document.getElementById('recommendations');
-        if (report.study_recommendations && report.study_recommendations.length > 0) {
-            recsEl.innerHTML = report.study_recommendations.map(r => `<li>${r}</li>`).join('');
-        } else {
-            recsEl.innerHTML = '<li>Practice daily for best results!</li>';
-        }
-
-        // Full report
-        const fullEl = document.getElementById('full-report');
-        fullEl.innerHTML = `<pre>${report.full_report || 'No detailed report available.'}</pre>`;
-    }
-
-    // Load on page ready
-    loadReport();
+    // Load report on page load
+    loadWeeklyReport();
 </script>
 </body>
 </html>

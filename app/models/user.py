@@ -2,24 +2,16 @@
 QuizSense AI - User Models
 """
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
 
-
-# ============================================
-# User Base Model
-# ============================================
 
 class UserBase(BaseModel):
     """Base user fields"""
     email: str = Field(..., description="User email address")
     name: str = Field(..., description="User full name")
 
-
-# ============================================
-# User Create (Registration)
-# ============================================
 
 class UserCreate(UserBase):
     """Model for creating new user"""
@@ -35,10 +27,6 @@ class UserCreate(UserBase):
         }
 
 
-# ============================================
-# User Login
-# ============================================
-
 class UserLogin(BaseModel):
     """Model for user login"""
     email: str = Field(..., description="User email")
@@ -52,10 +40,6 @@ class UserLogin(BaseModel):
             }
         }
 
-
-# ============================================
-# User Response (What API Returns)
-# ============================================
 
 class UserResponse(UserBase):
     """Model for user response (no password)"""
@@ -77,10 +61,6 @@ class UserResponse(UserBase):
         }
 
 
-# ============================================
-# Full User Model (Database)
-# ============================================
-
 class User(UserBase):
     """Complete user model for database"""
     id: str
@@ -89,16 +69,13 @@ class User(UserBase):
     updated_at: Optional[datetime] = None
     total_quizzes: int = 0
     current_streak: int = 0
+    best_streak: int = 0
     last_quiz_date: Optional[datetime] = None
     is_active: bool = True
     
     class Config:
         from_attributes = True
 
-
-# ============================================
-# Token Models (Authentication)
-# ============================================
 
 class Token(BaseModel):
     """JWT Token response"""

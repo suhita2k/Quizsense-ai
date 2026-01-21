@@ -1,13 +1,15 @@
 /**
  * QuizSense AI - Frontend JavaScript
  * Handles API calls, authentication, and common helpers
+ * UPDATED for local development (API_BASE_URL = http://127.0.0.1:8000)
  */
 
 // ============================================
 // CONFIGURATION
 // ============================================
 
-const API_BASE_URL = 'https://quizsense-ai.onrender.com';
+// Local FastAPI backend
+const API_BASE_URL = 'http://127.0.0.1:8000';
 
 // ============================================
 // API OBJECT - All API Calls
@@ -31,7 +33,21 @@ const api = {
             // no json body
         }
 
+        // Handle non-OK responses
         if (!response.ok) {
+            // If unauthorized, clear token and redirect to signin
+            if (response.status === 401) {
+                console.warn('Session expired or unauthorized. Redirecting to signin.');
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                // Avoid infinite redirect loop on signin / signup
+                const path = window.location.pathname.toLowerCase();
+                if (!path.endsWith('signin.html') && !path.endsWith('signup.html')) {
+                    window.location.href = 'signin.html';
+                }
+                throw new Error('Session expired. Please login again.');
+            }
+
             const msg = data && data.detail
                 ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))
                 : `Request failed with status ${response.status}`;
@@ -73,7 +89,7 @@ const api = {
         return data;
     },
 
-    // We still keep endpoint, but frontend logout is client-side
+    // Optional server-side logout (client-side is enough)
     async serverLogout() {
         try {
             await fetch(`${API_BASE_URL}/auth/logout`, {
@@ -227,7 +243,12 @@ function checkAuth() {
     const path = window.location.pathname.toLowerCase();
 
     if (!token) {
-        if (!path.endsWith('signin.html') && !path.endsWith('signup.html')) {
+        // If not logged in, redirect to signin for protected pages
+        if (
+            !path.endsWith('signin.html') &&
+            !path.endsWith('signup.html') &&
+            !path.endsWith('index.html')
+        ) {
             window.location.href = 'signin.html';
         }
         return false;
@@ -236,13 +257,12 @@ function checkAuth() {
 }
 
 function logout() {
-    // pure client-side logout (safe even if server down)
+    // Pure client-side logout
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     window.location.href = 'signin.html';
 }
 
-// Get current user from localStorage
 function getCurrentUser() {
     const userStr = localStorage.getItem('user');
     if (userStr) {
@@ -315,7 +335,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
-// expose to HTML inline scripts
+// Expose to HTML inline scripts
 window.api = api;
 window.checkAuth = checkAuth;
 window.logout = logout;

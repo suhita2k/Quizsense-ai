@@ -1,5 +1,6 @@
 """
 QuizSense AI - Authentication Routes (JWT Based)
+FIXED: Extended token expiration to 30 days
 """
 
 from fastapi import APIRouter, HTTPException, status, Depends
@@ -21,19 +22,22 @@ from app.database.connection import get_database
 from app.config import settings
 
 # ============================================
-# JWT CONFIG
+# JWT CONFIG - FIXED: Much longer expiration
 # ============================================
 
 ALGORITHM = "HS256"
-SECRET_KEY = settings.SECRET_KEY or "quizsense-secret-key"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
+SECRET_KEY = settings.SECRET_KEY or "quizsense-secret-key-2024"
+
+# FIXED: Token lasts 30 days instead of 7 days
+ACCESS_TOKEN_EXPIRE_DAYS = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * ACCESS_TOKEN_EXPIRE_DAYS  # 30 days
 
 router = APIRouter()
 security = HTTPBearer(auto_error=False)
 
 
 def hash_password(password: str) -> str:
-    """Hash password using SHA256 (simple for demo)"""
+    """Hash password using SHA256"""
     return hashlib.sha256(password.encode()).hexdigest()
 
 
@@ -43,14 +47,19 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create JWT access token"""
+    """Create JWT access token - FIXED: 30 days expiration"""
     to_encode = data.copy()
+    
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        # Default: 30 days from now
+        expire = datetime.utcnow() + timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS)
+    
     to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    
+    return encoded_jwt
 
 
 async def get_current_user(
@@ -58,12 +67,12 @@ async def get_current_user(
 ) -> dict:
     """
     Get current user from JWT token.
-    Stateless; survives server restarts.
+    FIXED: Better error messages
     """
     if not credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated"
+            detail="Not authenticated. Please login again."
         )
 
     token = credentials.credentials
@@ -72,17 +81,21 @@ async def get_current_user(
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id: str = payload.get("sub")
         email: str = payload.get("email")
+        
         if user_id is None or email is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token payload"
+                detail="Invalid token. Please login again."
             )
-    except JWTError:
+            
+    except JWTError as e:
+        # FIXED: Clear error message
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token"
+            detail="Session expired or invalid. Please login again."
         )
 
+    # Get user from database
     db = await get_database()
     async with db.execute(
         """
@@ -96,7 +109,7 @@ async def get_current_user(
     if not row:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found"
+            detail="User not found. Please register again."
         )
 
     return {
@@ -112,12 +125,11 @@ async def get_current_user(
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
 async def register(user_data: UserCreate):
-    """
-    Register a new user.
-    """
+    """Register a new user"""
 
     db = await get_database()
 
+    # Check if email exists
     async with db.execute(
         "SELECT id FROM users WHERE email = ?",
         (user_data.email,)
@@ -130,6 +142,7 @@ async def register(user_data: UserCreate):
             detail="Email already registered"
         )
 
+    # Create user
     user_id = f"user_{secrets.token_hex(8)}"
     password_hash = hash_password(user_data.password)
     created_at = datetime.utcnow().isoformat()
@@ -143,6 +156,7 @@ async def register(user_data: UserCreate):
     )
     await db.commit()
 
+    # Create token (30 days)
     access_token = create_access_token(
         data={"sub": user_id, "email": user_data.email}
     )
@@ -165,9 +179,7 @@ async def register(user_data: UserCreate):
 
 @router.post("/login", response_model=Token)
 async def login(credentials: UserLogin):
-    """
-    Login user.
-    """
+    """Login user"""
 
     db = await get_database()
 
@@ -192,6 +204,7 @@ async def login(credentials: UserLogin):
             detail="Invalid email or password"
         )
 
+    # Create token (30 days)
     access_token = create_access_token(
         data={"sub": user[0], "email": user[1]}
     )
@@ -214,11 +227,7 @@ async def login(credentials: UserLogin):
 
 @router.post("/logout")
 async def logout(current_user: dict = Depends(get_current_user)):
-    """
-    Logout current user.
-
-    With JWT, logout is handled on the client by deleting the token.
-    """
+    """Logout current user"""
     return {"message": "Logged out successfully. Please clear the token on the client."}
 
 
@@ -257,7 +266,8 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 async def test_auth():
     """Test endpoint"""
     return {
-        "message": "Auth routes working (JWT)!",
+        "message": "Auth routes working!",
+        "token_expiration": f"{ACCESS_TOKEN_EXPIRE_DAYS} days",
         "endpoints": [
             "POST /auth/register",
             "POST /auth/login",
